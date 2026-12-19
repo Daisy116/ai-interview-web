@@ -1,11 +1,23 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import InterviewControls from "@/components/InterviewControls";
 import InterviewHeader from "@/components/InterviewHeader";
+import InterviewSettingsModal from "@/components/InterviewSettingsModal";
 import InterviewSubtitle from "@/components/InterviewSubtitle";
 import VoiceWave from "@/components/VoiceWave";
 import { mockQuestions } from "@/data/mockQuestions";
+import {
+  defaultQuestionCount,
+  getSavedQuestionCount,
+  subscribeToInterviewSettings,
+} from "@/lib/interviewSettings";
 import type { InterviewPhase, WaveState } from "@/types/interview";
 
 const initialTimerSeconds = 5 * 60 + 32;
@@ -19,6 +31,11 @@ export default function Home() {
   const [typedCharacters, setTypedCharacters] = useState(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(initialTimerSeconds);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const configuredQuestionCount = useSyncExternalStore(
+    subscribeToInterviewSettings,
+    getSavedQuestionCount,
+    () => defaultQuestionCount,
+  );
 
   const currentQuestion = mockQuestions[questionIndex];
   const characters = useMemo(() => Array.from(currentQuestion), [currentQuestion]);
@@ -96,6 +113,12 @@ export default function Home() {
     setPhase("ready");
   };
 
+  const closeSettings = useCallback(() => setSettingsOpen(false), []);
+  const sessionLocked =
+    phase === "speaking" || phase === "listening" || phase === "paused";
+  const totalQuestions =
+    phase === "ready" ? configuredQuestionCount : mockQuestions.length;
+
   const waveState: WaveState =
     phase === "ready" || phase === "complete"
       ? "idle"
@@ -110,7 +133,7 @@ export default function Home() {
         onToggleSettings={() => setSettingsOpen((open) => !open)}
         questionNumber={questionIndex + 1}
         settingsOpen={settingsOpen}
-        totalQuestions={mockQuestions.length}
+        totalQuestions={totalQuestions}
       />
 
       <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 sm:gap-3">
@@ -135,6 +158,12 @@ export default function Home() {
           </p>
         )}
       </footer>
+      {settingsOpen && (
+        <InterviewSettingsModal
+          onClose={closeSettings}
+          sessionLocked={sessionLocked}
+        />
+      )}
     </div>
   );
 }

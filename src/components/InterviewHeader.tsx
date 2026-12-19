@@ -70,28 +70,6 @@ export default function InterviewHeader({
           >
             <Settings2 aria-hidden="true" size={18} strokeWidth={1.6} />
           </button>
-          {settingsOpen && (
-            <div
-              aria-label="面試設定"
-              className="absolute right-0 top-12 w-60 rounded-2xl border border-white/10 bg-[#0c1226]/95 p-4 shadow-2xl shadow-black/40 backdrop-blur-xl"
-              role="dialog"
-            >
-              <p className="text-sm font-medium text-white/90">模擬設定</p>
-              <div className="mt-4 space-y-3 text-xs">
-                <div className="flex justify-between gap-3">
-                  <span className="text-white/45">練習題數</span>
-                  <span className="text-white/75">{totalQuestions} 題</span>
-                </div>
-                <div className="flex justify-between gap-3">
-                  <span className="text-white/45">語音輸入</span>
-                  <span className="text-sky-200/75">模擬模式</span>
-                </div>
-              </div>
-              <p className="mt-4 border-t border-white/[0.07] pt-3 text-[11px] leading-5 text-white/35">
-                本次練習不會啟用麥克風或連接服務。
-              </p>
-            </div>
-          )}
         </div>
       </div>
     </header>
