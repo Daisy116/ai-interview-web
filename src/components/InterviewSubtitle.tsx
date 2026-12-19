@@ -25,7 +25,7 @@ export default function InterviewSubtitle({
   const title = titleText[phase];
   const subtitle =
     phase === "ready"
-      ? "接下來會有三道模擬面試題，準備好就開始吧。"
+      ? "開始後將依照你的設定抽取面試題，準備好就開始吧。"
       : phase === "complete"
         ? "你已完成本次模擬面試，隨時可以再練習一次。"
         : phase === "listening"

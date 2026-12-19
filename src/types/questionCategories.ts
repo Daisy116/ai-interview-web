@@ -15,8 +15,47 @@ export type QuestionCategoriesResponse = {
   groups: QuestionCategoryGroup[];
 };
 
+export type QuestionBankQuestion = {
+  question_id: string;
+  question_type: string;
+  category: string;
+  question_text: string;
+  importance: 1 | 2 | 3;
+};
+
+export type QuestionBankResponse = QuestionCategoriesResponse & {
+  questions: QuestionBankQuestion[];
+};
+
+export type DrawnQuestion = Pick<
+  QuestionBankQuestion,
+  "question_id" | "question_text"
+>;
+
 function isNonNegativeInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isQuestionBankQuestion(value: unknown): value is QuestionBankQuestion {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "question_id" in value &&
+    typeof value.question_id === "string" &&
+    value.question_id.trim() === value.question_id &&
+    value.question_id.length > 0 &&
+    "question_type" in value &&
+    typeof value.question_type === "string" &&
+    "category" in value &&
+    typeof value.category === "string" &&
+    "question_text" in value &&
+    typeof value.question_text === "string" &&
+    value.question_text.trim().length > 0 &&
+    "importance" in value &&
+    (value.importance === 1 ||
+      value.importance === 2 ||
+      value.importance === 3)
+  );
 }
 
 function isQuestionCategory(value: unknown): value is QuestionCategory {
@@ -63,4 +102,52 @@ export function isQuestionCategoriesResponse(
   }
 
   return value.groups.every(isQuestionCategoryGroup);
+}
+
+export function isQuestionBankResponse(
+  value: unknown,
+): value is QuestionBankResponse {
+  return (
+    isQuestionCategoriesResponse(value) &&
+    "questions" in value &&
+    Array.isArray(value.questions) &&
+    value.questions.every(isQuestionBankQuestion)
+  );
+}
+
+export function isDrawnQuestionsResponse(
+  value: unknown,
+  expectedCount: number,
+): value is { questions: DrawnQuestion[] } {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    !("questions" in value) ||
+    !Array.isArray(value.questions) ||
+    value.questions.length !== expectedCount
+  ) {
+    return false;
+  }
+
+  const questionIds = new Set<string>();
+  for (const question of value.questions) {
+    if (
+      typeof question !== "object" ||
+      question === null ||
+      !("question_id" in question) ||
+      typeof question.question_id !== "string" ||
+      question.question_id.trim() !== question.question_id ||
+      question.question_id.length === 0 ||
+      !("question_text" in question) ||
+      typeof question.question_text !== "string" ||
+      question.question_text.trim().length === 0 ||
+      questionIds.has(question.question_id)
+    ) {
+      return false;
+    }
+
+    questionIds.add(question.question_id);
+  }
+
+  return true;
 }

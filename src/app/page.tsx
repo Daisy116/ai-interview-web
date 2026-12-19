@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -12,18 +13,23 @@ import InterviewHeader from "@/components/InterviewHeader";
 import InterviewSettingsModal from "@/components/InterviewSettingsModal";
 import InterviewSubtitle from "@/components/InterviewSubtitle";
 import VoiceWave from "@/components/VoiceWave";
-import { mockQuestions } from "@/data/mockQuestions";
 import {
   defaultQuestionCount,
+  getSavedInterviewSettings,
   getSavedQuestionCount,
   subscribeToInterviewSettings,
 } from "@/lib/interviewSettings";
+import {
+  isDrawnQuestionsResponse,
+  type DrawnQuestion,
+} from "@/types/questionCategories";
 import type { InterviewPhase, WaveState } from "@/types/interview";
 
 const initialTimerSeconds = 5 * 60 + 32;
 
 export default function Home() {
   const [phase, setPhase] = useState<InterviewPhase>("ready");
+  const [questions, setQuestions] = useState<DrawnQuestion[]>([]);
   const [resumePhase, setResumePhase] = useState<"speaking" | "listening">(
     "listening",
   );
@@ -31,13 +37,16 @@ export default function Home() {
   const [typedCharacters, setTypedCharacters] = useState(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(initialTimerSeconds);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
+  const startRequestInProgress = useRef(false);
   const configuredQuestionCount = useSyncExternalStore(
     subscribeToInterviewSettings,
     getSavedQuestionCount,
     () => defaultQuestionCount,
   );
 
-  const currentQuestion = mockQuestions[questionIndex];
+  const currentQuestion = questions[questionIndex]?.question_text ?? "";
   const characters = useMemo(() => Array.from(currentQuestion), [currentQuestion]);
   const partialQuestion = characters.slice(0, typedCharacters).join("");
   const showingFullQuestion =
@@ -75,10 +84,61 @@ export default function Home() {
     return () => window.clearInterval(interval);
   }, [phase]);
 
-  const startInterview = () => {
+  const startInterview = async () => {
+    if (startRequestInProgress.current) return;
+
+    startRequestInProgress.current = true;
+    setIsStarting(true);
+    setStartError(null);
     setSettingsOpen(false);
-    setTypedCharacters(0);
-    setPhase("speaking");
+
+    try {
+      const settings = getSavedInterviewSettings();
+      const response = await fetch("/api/questions/draw", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({
+          questionCount: settings.questionCount,
+          selectedCategories: settings.selectedCategories,
+        }),
+      });
+
+      let payload: unknown;
+      try {
+        payload = await response.json();
+      } catch {
+        throw new Error("抽題服務回傳了無法讀取的資料，請重新嘗試。");
+      }
+
+      if (!response.ok) {
+        const message =
+          typeof payload === "object" &&
+          payload !== null &&
+          "error" in payload &&
+          typeof payload.error === "string"
+            ? payload.error
+            : "抽題失敗，請重新嘗試。";
+        throw new Error(message);
+      }
+
+      if (!isDrawnQuestionsResponse(payload, settings.questionCount)) {
+        throw new Error("抽題服務回傳的題目格式不正確，請重新嘗試。");
+      }
+
+      setQuestions(payload.questions);
+      setQuestionIndex(0);
+      setTypedCharacters(0);
+      setElapsedSeconds(initialTimerSeconds);
+      setPhase("speaking");
+    } catch (error) {
+      setStartError(
+        error instanceof Error ? error.message : "抽題失敗，請重新嘗試。",
+      );
+    } finally {
+      startRequestInProgress.current = false;
+      setIsStarting(false);
+    }
   };
 
   const togglePause = () => {
@@ -96,7 +156,7 @@ export default function Home() {
   const completeAnswer = () => {
     if (phase !== "listening") return;
 
-    if (questionIndex === mockQuestions.length - 1) {
+    if (questionIndex === questions.length - 1) {
       setPhase("complete");
       return;
     }
@@ -107,17 +167,22 @@ export default function Home() {
   };
 
   const restartInterview = () => {
+    setQuestions([]);
     setQuestionIndex(0);
     setTypedCharacters(0);
     setElapsedSeconds(initialTimerSeconds);
+    setStartError(null);
     setPhase("ready");
   };
 
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
   const sessionLocked =
-    phase === "speaking" || phase === "listening" || phase === "paused";
+    isStarting ||
+    phase === "speaking" ||
+    phase === "listening" ||
+    phase === "paused";
   const totalQuestions =
-    phase === "ready" ? configuredQuestionCount : mockQuestions.length;
+    phase === "ready" ? configuredQuestionCount : questions.length;
 
   const waveState: WaveState =
     phase === "ready" || phase === "complete"
@@ -151,7 +216,17 @@ export default function Home() {
           onStart={startInterview}
           onTogglePause={togglePause}
           phase={phase}
+          isStarting={isStarting}
+          startError={startError}
         />
+        {startError && (
+          <p
+            className="mx-auto mt-3 max-w-md px-4 text-center text-xs leading-5 text-rose-200/80"
+            role="alert"
+          >
+            {startError}
+          </p>
+        )}
         {phase === "listening" && (
           <p className="mt-4 text-center text-[11px] tracking-wide text-white/30">
             模擬回答中 · 無需開啟麥克風

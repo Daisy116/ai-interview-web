@@ -2,6 +2,7 @@
 
 import {
   Check,
+  LoaderCircle,
   Mic,
   Pause,
   PhoneOff,
@@ -17,6 +18,8 @@ type InterviewControlsProps = {
   onAnswerComplete: () => void;
   onEnd: () => void;
   onRestart: () => void;
+  isStarting: boolean;
+  startError: string | null;
 };
 
 export default function InterviewControls({
@@ -26,9 +29,12 @@ export default function InterviewControls({
   onAnswerComplete,
   onEnd,
   onRestart,
+  isStarting,
+  startError,
 }: InterviewControlsProps) {
   const isActive = phase === "speaking" || phase === "listening" || phase === "paused";
-  const isPrimaryDisabled = phase === "speaking" || phase === "paused";
+  const isPrimaryDisabled =
+    isStarting || phase === "speaking" || phase === "paused";
 
   return (
     <div className="flex w-full items-start justify-center gap-8 sm:gap-12">
@@ -54,7 +60,9 @@ export default function InterviewControls({
         <button
           aria-label={
             phase === "ready"
-              ? "開始面試"
+              ? startError
+                ? "重試抽題"
+                : "開始面試"
               : phase === "listening"
                 ? "回答完畢"
                 : phase === "complete"
@@ -74,7 +82,13 @@ export default function InterviewControls({
           }
           type="button"
         >
-          {phase === "listening" ? (
+          {isStarting ? (
+            <LoaderCircle
+              aria-hidden="true"
+              className="animate-spin"
+              size={22}
+            />
+          ) : phase === "listening" ? (
             <Check aria-hidden="true" size={24} strokeWidth={1.8} />
           ) : phase === "complete" ? (
             <RotateCcw aria-hidden="true" size={21} strokeWidth={1.7} />
@@ -84,7 +98,11 @@ export default function InterviewControls({
         </button>
         <span className="mt-3 whitespace-nowrap text-xs font-medium text-white/65 sm:text-[13px]">
           {phase === "ready"
-            ? "開始面試"
+            ? isStarting
+              ? "正在抽題"
+              : startError
+                ? "重試抽題"
+                : "開始面試"
             : phase === "speaking"
               ? "聆聽題目"
               : phase === "listening"
