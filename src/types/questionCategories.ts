@@ -21,6 +21,8 @@ export type QuestionBankQuestion = {
   category: string;
   question_text: string;
   importance: 1 | 2 | 3;
+  audio_text_hash?: string;
+  audio_voice?: string;
 };
 
 export type QuestionBankResponse = QuestionCategoriesResponse & {
@@ -30,7 +32,10 @@ export type QuestionBankResponse = QuestionCategoriesResponse & {
 export type DrawnQuestion = Pick<
   QuestionBankQuestion,
   "question_id" | "question_text"
->;
+> & {
+  audio_text_hash: string;
+  audio_voice: string;
+};
 
 function isNonNegativeInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
@@ -54,7 +59,10 @@ function isQuestionBankQuestion(value: unknown): value is QuestionBankQuestion {
     "importance" in value &&
     (value.importance === 1 ||
       value.importance === 2 ||
-      value.importance === 3)
+      value.importance === 3) &&
+    (!("audio_text_hash" in value) ||
+      typeof value.audio_text_hash === "string") &&
+    (!("audio_voice" in value) || typeof value.audio_voice === "string")
   );
 }
 
@@ -141,6 +149,12 @@ export function isDrawnQuestionsResponse(
       !("question_text" in question) ||
       typeof question.question_text !== "string" ||
       question.question_text.trim().length === 0 ||
+      !("audio_text_hash" in question) ||
+      typeof question.audio_text_hash !== "string" ||
+      question.audio_text_hash.length === 0 ||
+      !("audio_voice" in question) ||
+      typeof question.audio_voice !== "string" ||
+      question.audio_voice.length === 0 ||
       questionIds.has(question.question_id)
     ) {
       return false;

@@ -9,6 +9,7 @@ import {
   Play,
   RotateCcw,
 } from "lucide-react";
+import type { QuestionAudioStatus } from "@/hooks/useQuestionAudio";
 import type { InterviewPhase } from "@/types/interview";
 
 type InterviewControlsProps = {
@@ -20,6 +21,10 @@ type InterviewControlsProps = {
   onRestart: () => void;
   isStarting: boolean;
   startError: string | null;
+  audioStatus: QuestionAudioStatus;
+  onRetryAudio: () => void;
+  onSkipAudio: () => void;
+  onManualPlay: () => void;
 };
 
 export default function InterviewControls({
@@ -31,10 +36,21 @@ export default function InterviewControls({
   onRestart,
   isStarting,
   startError,
+  audioStatus,
+  onRetryAudio,
+  onSkipAudio,
+  onManualPlay,
 }: InterviewControlsProps) {
-  const isActive = phase === "speaking" || phase === "listening" || phase === "paused";
+  const isActive =
+    phase === "loading" ||
+    phase === "speaking" ||
+    phase === "listening" ||
+    phase === "paused";
   const isPrimaryDisabled =
-    isStarting || phase === "speaking" || phase === "paused";
+    isStarting ||
+    phase === "loading" ||
+    phase === "speaking" ||
+    phase === "paused";
 
   return (
     <div className="flex w-full items-start justify-center gap-8 sm:gap-12">
@@ -103,14 +119,53 @@ export default function InterviewControls({
               : startError
                 ? "重試抽題"
                 : "開始面試"
-            : phase === "speaking"
-              ? "聆聽題目"
-              : phase === "listening"
-                ? "回答完畢"
-                : phase === "paused"
-                  ? "面試已暫停"
-                  : "重新練習"}
+            : phase === "loading"
+              ? "正在準備語音"
+              : phase === "speaking"
+                ? "聆聽題目"
+                : phase === "listening"
+                  ? "回答完畢"
+                  : phase === "paused"
+                    ? "面試已暫停"
+                    : "重新練習"}
         </span>
+        {phase === "loading" && audioStatus === "loading" && (
+          <span
+            className="mt-2 text-center text-xs text-sky-100/60"
+            role="status"
+          >
+            正在準備面試官語音…
+          </span>
+        )}
+        {(phase === "loading" || phase === "speaking") &&
+          audioStatus === "blocked" && (
+            <button
+              className="mt-2 rounded-full border border-sky-200/20 px-3 py-1.5 text-xs text-sky-100/80 transition hover:bg-sky-200/10"
+              onClick={onManualPlay}
+              type="button"
+            >
+              手動播放
+            </button>
+          )}
+        {(phase === "loading" || phase === "speaking") &&
+          audioStatus === "error" && (
+            <div className="mt-2 flex gap-2">
+              <button
+                className="rounded-full border border-sky-200/20 px-3 py-1.5 text-xs text-sky-100/80 transition hover:bg-sky-200/10"
+                onClick={onRetryAudio}
+                type="button"
+              >
+                重新載入
+              </button>
+              <button
+                className="rounded-full border border-white/10 px-3 py-1.5 text-xs text-white/60 transition hover:bg-white/[0.07]"
+                onClick={onSkipAudio}
+                type="button"
+              >
+                略過語音
+              </button>
+            </div>
+          )}
       </div>
 
       {isActive ? (

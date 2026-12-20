@@ -7,6 +7,7 @@ type InterviewSubtitleProps = {
 
 const statusText: Record<InterviewPhase, string> = {
   ready: "AI 語音模擬面試",
+  loading: "正在準備面試官語音",
   speaking: "AI 面試官正在提問",
   listening: "輪到你回答",
   paused: "面試已暫停",
@@ -28,6 +29,8 @@ export default function InterviewSubtitle({
       ? "開始後將依照你的設定抽取面試題，準備好就開始吧。"
       : phase === "complete"
         ? "你已完成本次模擬面試，隨時可以再練習一次。"
+        : phase === "loading"
+          ? "正在載入題目音訊。"
         : phase === "listening"
           ? "請用自己的步調回答，完成後點擊下方按鈕。"
           : phase === "paused"
@@ -54,12 +57,6 @@ export default function InterviewSubtitle({
           className="min-h-[2.9em] text-[21px] font-medium leading-[1.5] tracking-[0.01em] text-white/90 sm:min-h-[1.5em] sm:text-[30px]"
         >
           {text}
-          {phase === "speaking" && (
-            <span
-              aria-hidden="true"
-              className="ml-1 inline-block h-[1em] w-px translate-y-0.5 animate-pulse bg-sky-200/80"
-            />
-          )}
         </h1>
       )}
       {subtitle && (

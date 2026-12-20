@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { fetchN8nQuestionBank } from "@/lib/server/n8nQuestionBank";
 import {
   InsufficientQuestionsError,
@@ -62,9 +63,13 @@ export async function POST(request: Request) {
       result.payload.questions,
       requestBody.questionCount,
       requestBody.selectedCategories,
-    ).map(({ question_id, question_text }) => ({
+    ).map(({ question_id, question_text, audio_text_hash, audio_voice }) => ({
       question_id,
       question_text,
+      audio_text_hash:
+        audio_text_hash?.trim() ||
+        createHash("sha256").update(question_text).digest("hex"),
+      audio_voice: audio_voice?.trim() || "default",
     }));
   } catch (error) {
     if (error instanceof InsufficientQuestionsError) {

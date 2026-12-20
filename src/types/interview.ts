@@ -1,5 +1,6 @@
 export type InterviewPhase =
   | "ready"
+  | "loading"
   | "speaking"
   | "listening"
   | "paused"

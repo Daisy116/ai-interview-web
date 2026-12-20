@@ -35,7 +35,13 @@ function smoothNoise(position: number) {
   return randomAt(left) * (1 - eased) + randomAt(left + 1) * eased;
 }
 
-export default function VoiceWave({ state }: { state: WaveState }) {
+export default function VoiceWave({
+  state,
+  analyser,
+}: {
+  state: WaveState;
+  analyser: AnalyserNode | null;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const amplitudeRef = useRef(moods.idle.amplitude);
   const alphaRef = useRef(moods.idle.alpha);
@@ -55,6 +61,9 @@ export default function VoiceWave({ state }: { state: WaveState }) {
     let lastTimestamp = 0;
     let width = 0;
     let height = 0;
+    const frequencyData = analyser
+      ? new Uint8Array(analyser.frequencyBinCount)
+      : null;
 
     const resize = () => {
       const bounds = canvas.getBoundingClientRect();
@@ -87,6 +96,9 @@ export default function VoiceWave({ state }: { state: WaveState }) {
       context.clearRect(0, 0, width, height);
       const centerY = height / 2;
       const rgb = colorString(colorRef.current);
+      if (analyser && frequencyData) {
+        analyser.getByteFrequencyData(frequencyData);
+      }
       const breath =
         state === "idle"
           ? 0.72 + Math.sin(timeRef.current * 1.3) * 0.28
@@ -99,6 +111,10 @@ export default function VoiceWave({ state }: { state: WaveState }) {
       const barWidth = Math.min(5, Math.max(3, spacing * 0.55));
       const speechEnergy =
         0.2 + 0.8 * smoothNoise(timeRef.current * 0.68 + 7.3);
+      const actualVolume = frequencyData
+        ? frequencyData.reduce((sum, value) => sum + value, 0) /
+          (frequencyData.length * 255)
+        : 0;
       const phraseEnergy =
         0.28 +
         0.72 *
@@ -123,14 +139,31 @@ export default function VoiceWave({ state }: { state: WaveState }) {
           0.38 * smoothNoise(bar * 0.17 + timeRef.current * 0.43) +
           0.34 * smoothNoise(bar * 0.39 - timeRef.current * 0.29) +
           0.28 * smoothNoise(bar * 0.075 + timeRef.current * 0.71);
+        const spectrumLevel = frequencyData
+          ? Math.pow(
+              frequencyData[
+                Math.min(
+                  frequencyData.length - 1,
+                  Math.floor((bar / barCount) * frequencyData.length),
+                )
+              ] / 255,
+              0.62,
+            )
+          : 0;
         const activity =
-          state === "speaking" || state === "listening"
-            ? 0.18 + speechEnergy * (0.42 + phraseEnergy * 0.4)
-            : 0.24 + localEnergy * 0.32;
+          state === "speaking" && analyser
+            ? 0.18 + actualVolume * 0.72
+            : state === "speaking"
+              ? 0.04
+              : state === "listening"
+                ? 0.18 + speechEnergy * (0.42 + phraseEnergy * 0.4)
+                : 0.24 + localEnergy * 0.32;
         const heightFactor =
           state === "paused"
             ? 0.62 + localEnergy * 0.38
-            : activity * (0.48 + localEnergy * 0.76) * breath;
+            : state === "speaking" && analyser
+              ? activity * (0.22 + spectrumLevel * 1.15) * breath
+              : activity * (0.48 + localEnergy * 0.76) * breath;
         const barHeight = Math.max(
           3,
           Math.min(height * 0.76, 3 + amplitudeRef.current * envelope * heightFactor),
@@ -164,7 +197,7 @@ export default function VoiceWave({ state }: { state: WaveState }) {
       cancelAnimationFrame(frameId);
       observer.disconnect();
     };
-  }, [state]);
+  }, [analyser, state]);
 
   return (
     <canvas
